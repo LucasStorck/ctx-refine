@@ -6,4 +6,5 @@ mod commands;
 pub mod model;
 pub mod parser;
 pub mod prune;
+pub mod rewrite;
 pub mod summary;

@@ -54,4 +54,8 @@ impl PruneStats {
     let saved = self.tokens_before.saturating_sub(self.tokens_after);
     100.0 * saved as f64 / self.tokens_before.max(1) as f64
   }
+
+  pub fn changed(&self) -> bool {
+    self.deduplicated + self.truncated + self.dropped > 0
+  }
 }
