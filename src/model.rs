@@ -41,3 +41,12 @@ impl SessionMessage {
         chars.div_ceil(4)
     }
 }
+
+#[derive(Debug, Default)]
+pub struct PruneStats {
+    pub tokens_before: usize,
+    pub tokens_after: usize,
+    pub deduplicated: usize,
+    pub truncated: usize,
+    pub dropped: usize,
+}

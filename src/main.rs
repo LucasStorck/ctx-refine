@@ -1,12 +1,11 @@
 mod model;
 mod parser;
-
-use std::path::{Path, PathBuf};
+mod prune;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-
 use model::{MessageKind, Role};
+use std::path::{Path, PathBuf};
 
 #[derive(Parser)]
 #[command(version, about = "Refina sessões longas de IA")]
@@ -29,7 +28,7 @@ fn main() -> Result<()> {
 }
 
 fn stats(path: &Path) -> Result<()> {
-    let session = parser::parse_file(path)?;
+    let mut session = parser::parse_file(path)?;
 
     let (mut user, mut assistant, mut calls, mut results, mut errors) = (0, 0, 0, 0, 0);
     let mut total_tokens = 0;
@@ -59,6 +58,19 @@ fn stats(path: &Path) -> Result<()> {
     println!("Resultados:              {results} ({errors} com erro)");
     println!("Tokens (estimativa):     {total_tokens}");
     println!("  só em resultados:      {result_tokens}");
+
+    let pruned = prune::prune(&mut session.messages);
+    let saved = pruned.tokens_before - pruned.tokens_after;
+    let percent = 100.0 * saved as f64 / pruned.tokens_before.max(1) as f64;
+
+    println!();
+    println!(
+        "Depois da poda:          {} (redução de {percent:.1}%)",
+        pruned.tokens_after
+    );
+    println!("  repetidos:             {}", pruned.deduplicated);
+    println!("  truncados:             {}", pruned.truncated);
+    println!("  descartados:           {}", pruned.dropped);
 
     if session.invalid_lines > 0 {
         eprintln!("aviso: {} linha(s) inválida(s)", session.invalid_lines);
