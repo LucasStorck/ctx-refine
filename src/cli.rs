@@ -8,20 +8,20 @@ use crate::commands;
 #[derive(Parser)]
 #[command(version, about = "Refina sessões longas de IA")]
 pub struct Cli {
-    #[command(subcommand)]
-    command: Command,
+  #[command(subcommand)]
+  command: Command,
 }
 
 #[derive(Subcommand)]
 enum Command {
-    /// Mostra a contagem de mensagens e tokens de uma sessão
-    Stats { session: PathBuf },
+  /// Mostra a contagem de mensagens e tokens de uma sessão
+  Stats { session: PathBuf },
 }
 
 impl Cli {
-    pub fn run(self) -> Result<()> {
-        match self.command {
-            Command::Stats { session } => commands::stats::run(&session),
-        }
+  pub fn run(self) -> Result<()> {
+    match self.command {
+      Command::Stats { session } => commands::stats::run(&session),
     }
+  }
 }
