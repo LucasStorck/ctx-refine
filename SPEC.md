@@ -294,20 +294,43 @@ With `-o`, the copy can be resumed only if it is later placed in the original's 
 
 Enable the `preserve_order` feature of `serde_json`, so rewritten lines keep their field order and the copy is easy to compare with the original.
 
+### Architecture
+
+**Pure core, thin shell.** The program is a library with a very small binary on top.
+
+| Layer | Modules | Responsibility |
+|---|---|---|
+| Entry | `main`, `cli` | read the arguments and choose the command |
+| Commands | `commands/*` | read files, call the core, print or write the result |
+| Core | `model`, `parser`, `prune`, `summary` | transform data; no files, no terminal |
+
+Dependencies point only downwards: the core never uses `commands` or `cli`. This keeps the rules testable without files, and a new command does not change the existing ones.
+
+A trait is added only when there is more than one implementation to choose from, as with `Summarizer`. The three pruning rules are plain functions, because their order is fixed.
+
 ```text
 src/
-├── main.rs            arguments and orchestration
+├── main.rs            starts the program
+├── lib.rs             declares the modules
+├── cli.rs             arguments and command selection
+├── commands/
+│   ├── mod.rs         session loading and warnings, shared by the commands
+│   ├── stats.rs
+│   ├── clean.rs       writes the clean copy
+│   └── handoff.rs     after v1, like everything below `summary.rs`
 ├── model.rs           types from section 5
 ├── parser.rs
 ├── prune.rs
-├── clean.rs           writes the clean copy
-├── redact.rs          after v1, like everything below
+├── summary.rs         counts shown by `stats`
+├── redact.rs
 ├── git.rs
 ├── render.rs
 └── summarize/
     ├── mod.rs         Summarizer trait
     ├── rules.rs
     └── openai.rs
+tests/
+└── cli.rs             runs the real program and checks output and exit codes
 eval/
 ├── sessions/
 │   ├── dev/           fictional transcripts used while building

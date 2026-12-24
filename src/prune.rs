@@ -17,18 +17,13 @@ pub fn prune(messages: &mut [SessionMessage]) -> PruneStats {
 
     stats.deduplicated = deduplicate(messages);
 
-    for message in messages.iter_mut() {
-        let MessageKind::ToolResult { output, .. } = &mut message.kind else {
-            continue;
-        };
-
+    for output in tool_outputs(messages) {
         if let Some(shorter) = truncate(output) {
             *output = shorter;
             stats.truncated += 1;
         }
-
-        if output.len() > MAX_BYTES {
-            *output = format!("[output omitted: too long ({} bytes)]", output.len());
+        if let Some(marker) = omit_oversized(output) {
+            *output = marker;
             stats.dropped += 1;
         }
     }
@@ -41,15 +36,22 @@ fn total_tokens(messages: &[SessionMessage]) -> usize {
     messages.iter().map(SessionMessage::estimated_tokens).sum()
 }
 
+fn tool_outputs(messages: &mut [SessionMessage]) -> impl DoubleEndedIterator<Item = &mut String> {
+    messages
+        .iter_mut()
+        .filter_map(|message| match &mut message.kind {
+            MessageKind::ToolResult { output, .. } => Some(output),
+            _ => None,
+        })
+}
+
+/// Percorre de trás para frente: a primeira vez que um texto aparece é a
+/// ocorrência mais recente, que deve ficar.
 fn deduplicate(messages: &mut [SessionMessage]) -> usize {
     let mut seen = HashSet::new();
     let mut count = 0;
 
-    for message in messages.iter_mut().rev() {
-        let MessageKind::ToolResult { output, .. } = &mut message.kind else {
-            continue;
-        };
-
+    for output in tool_outputs(messages).rev() {
         let key = output.trim().to_string();
         if key.chars().count() < MIN_DEDUP_CHARS {
             continue;
@@ -64,6 +66,7 @@ fn deduplicate(messages: &mut [SessionMessage]) -> usize {
     count
 }
 
+/// Devolve `None` quando não vale a pena cortar.
 fn truncate(text: &str) -> Option<String> {
     let lines: Vec<&str> = text.lines().collect();
     if lines.len() <= MAX_LINES {
@@ -78,6 +81,10 @@ fn truncate(text: &str) -> Option<String> {
     kept.extend(&lines[lines.len() - TAIL_LINES..]);
     let shorter = kept.join("\n");
     (shorter.chars().count() < text.chars().count()).then_some(shorter)
+}
+
+fn omit_oversized(text: &str) -> Option<String> {
+    (text.len() > MAX_BYTES).then(|| format!("[output omitted: too long ({} bytes)]", text.len()))
 }
 
 #[cfg(test)]

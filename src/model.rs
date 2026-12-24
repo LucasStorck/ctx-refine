@@ -10,13 +10,11 @@ pub enum Role {
 pub enum MessageKind {
     Text(String),
     ToolCall {
-        #[allow(dead_code, reason = "será lido pelo pruner")]
         id: String,
         name: String,
         input: Value,
     },
     ToolResult {
-        #[allow(dead_code, reason = "será lido pelo pruner")]
         call_id: String,
         output: String,
         is_error: bool,
@@ -49,4 +47,11 @@ pub struct PruneStats {
     pub deduplicated: usize,
     pub truncated: usize,
     pub dropped: usize,
+}
+
+impl PruneStats {
+    pub fn reduction_percent(&self) -> f64 {
+        let saved = self.tokens_before.saturating_sub(self.tokens_after);
+        100.0 * saved as f64 / self.tokens_before.max(1) as f64
+    }
 }
