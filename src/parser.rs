@@ -1,7 +1,3 @@
-use std::fs;
-use std::path::Path;
-
-use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -90,17 +86,7 @@ pub struct ParsedSession {
     pub invalid_blocks: usize,
 }
 
-pub fn parse_file(path: &Path) -> Result<ParsedSession> {
-    let bytes = fs::read(path).with_context(|| format!("não consegui ler {}", path.display()))?;
-    // Troca bytes inválidos por `�` em vez de recusar o arquivo inteiro.
-    let session = parse(&String::from_utf8_lossy(&bytes));
-    if session.messages.is_empty() {
-        bail!("nenhuma mensagem encontrada em {}", path.display());
-    }
-    Ok(session)
-}
-
-fn parse(text: &str) -> ParsedSession {
+pub fn parse(text: &str) -> ParsedSession {
     let mut session = ParsedSession::default();
 
     for line in text.lines().filter(|line| !line.trim().is_empty()) {
@@ -309,23 +295,5 @@ mod tests {
 
         assert!(session.messages.is_empty());
         assert_eq!(session.invalid_lines, 0);
-    }
-
-    #[test]
-    fn byte_invalido_nao_impede_a_leitura() {
-        let name = format!("ctx-refine-utf8-{}.jsonl", std::process::id());
-        let path = std::env::temp_dir().join(name);
-        fs::write(
-            &path,
-            b"{\"type\":\"user\",\"message\":{\"content\":\"oi\"}}\n\xff\xfe\n",
-        )
-        .unwrap();
-
-        let result = parse_file(&path);
-        fs::remove_file(&path).unwrap();
-        let session = result.unwrap();
-
-        assert_eq!(texts(&session), ["oi"]);
-        assert_eq!(session.invalid_lines, 1);
     }
 }
