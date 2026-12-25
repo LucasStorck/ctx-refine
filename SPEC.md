@@ -48,7 +48,9 @@ Tested by hand on 2026-12-24 with Claude Code 2.1.332, using small fictional ses
 
 **Desktop app:** on WSL, a copy does not appear in the app's session list, so it must be continued in the terminal. According to the [Claude Code documentation](https://code.claude.com/docs/en/desktop#coming-from-the-cli), `claude --desktop --resume <new-id>` opens a terminal session in the app on macOS, Windows and Linux, but not on WSL. This was not tested.
 
-**Not tested yet:** long sessions. The format is internal, so any Claude Code update may break this.
+**Real session:** a session of about 110,000 estimated tokens was reduced by 17% and continued in the interactive interface. It answered four questions about earlier decisions correctly. This was a single run and was not compared with the original session.
+
+**Not tested yet:** whether answers improve, which is the purpose of the benchmark. The format is internal, so any Claude Code update may break this.
 
 ---
 

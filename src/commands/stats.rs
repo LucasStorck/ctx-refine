@@ -2,13 +2,13 @@ use std::path::Path;
 
 use anyhow::Result;
 
-use super::{load_session, warn_invalid_entries};
+use super::{parse_session, prune_report, read_text, warn_invalid_entries};
 use crate::model::PruneStats;
 use crate::prune::prune;
 use crate::summary::SessionSummary;
 
 pub fn run(path: &Path) -> Result<()> {
-  let mut session = load_session(path)?;
+  let mut session = parse_session(&read_text(path)?, path)?;
   let summary = SessionSummary::from_messages(&session.messages);
   let pruned = prune(&mut session.messages);
 
@@ -29,14 +29,7 @@ fn render(summary: &SessionSummary, pruned: &PruneStats) -> String {
     format!("Tokens (estimativa):     {}", summary.total_tokens),
     format!("  só em resultados:      {}", summary.result_tokens),
     String::new(),
-    format!(
-      "Depois da poda:          {} (redução de {:.1}%)",
-      pruned.tokens_after,
-      pruned.reduction_percent()
-    ),
-    format!("  repetidos:             {}", pruned.deduplicated),
-    format!("  truncados:             {}", pruned.truncated),
-    format!("  descartados:           {}", pruned.dropped),
+    prune_report(pruned),
   ]
   .join("\n")
 }
