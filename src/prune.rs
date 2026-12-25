@@ -45,8 +45,8 @@ fn tool_outputs(messages: &mut [SessionMessage]) -> impl DoubleEndedIterator<Ite
     })
 }
 
-/// Percorre de trás para frente: a primeira vez que um texto aparece é a
-/// ocorrência mais recente, que deve ficar.
+/// Goes from last to first: the first time a text appears is its most recent
+/// occurrence, which must stay.
 fn deduplicate(messages: &mut [SessionMessage]) -> usize {
   let mut seen = HashSet::new();
   let mut count = 0;
@@ -66,7 +66,7 @@ fn deduplicate(messages: &mut [SessionMessage]) -> usize {
   count
 }
 
-/// Devolve `None` quando não vale a pena cortar.
+/// Returns `None` when truncating is not worth it.
 fn truncate(text: &str) -> Option<String> {
   let lines: Vec<&str> = text.lines().collect();
   if lines.len() <= MAX_LINES {
@@ -99,13 +99,13 @@ mod tests {
 
   fn numbered_lines(count: usize) -> String {
     (1..=count)
-      .map(|n| format!("linha {n}"))
+      .map(|n| format!("line {n}"))
       .collect::<Vec<String>>()
       .join("\n")
   }
 
   #[test]
-  fn trunca_somente_acima_do_limite() {
+  fn truncates_only_above_the_limit() {
     assert_eq!(truncate(&numbered_lines(79)), None);
     assert_eq!(truncate(&numbered_lines(80)), None);
 
@@ -113,10 +113,10 @@ mod tests {
     let lines: Vec<&str> = text.lines().collect();
 
     assert_eq!(lines.len(), 61);
-    assert_eq!(lines[19], "linha 20");
+    assert_eq!(lines[19], "line 20");
     assert_eq!(lines[20], "[...omitted 21 lines...]");
-    assert_eq!(lines[21], "linha 42");
-    assert_eq!(lines[60], "linha 81");
+    assert_eq!(lines[21], "line 42");
+    assert_eq!(lines[60], "line 81");
   }
 
   fn result(output: &str) -> SessionMessage {
@@ -133,12 +133,12 @@ mod tests {
   fn output(message: &SessionMessage) -> &str {
     match &message.kind {
       MessageKind::ToolResult { output, .. } => output,
-      _ => panic!("esperava um resultado"),
+      _ => panic!("expected a tool result"),
     }
   }
 
   #[test]
-  fn nao_trunca_se_o_texto_ficaria_maior() {
+  fn does_not_truncate_if_the_text_would_grow() {
     let mut messages = [result(&"\n".repeat(81))];
 
     let stats = prune(&mut messages);
@@ -148,21 +148,21 @@ mod tests {
   }
 
   #[test]
-  fn mantem_so_a_ultima_saida_repetida() {
+  fn keeps_only_the_last_repeated_output() {
     let text = "x".repeat(MIN_DEDUP_CHARS);
     let with_spaces = format!("{text}\n");
-    let mut messages = [result(&with_spaces), result("outra"), result(&text)];
+    let mut messages = [result(&with_spaces), result("other"), result(&text)];
 
     let stats = prune(&mut messages);
 
     assert_eq!(output(&messages[0]), DEDUPLICATE_MARKER);
-    assert_eq!(output(&messages[1]), "outra");
+    assert_eq!(output(&messages[1]), "other");
     assert_eq!(output(&messages[2]), text);
     assert_eq!(stats.deduplicated, 1);
   }
 
   #[test]
-  fn nao_deduplica_saida_curta() {
+  fn does_not_deduplicate_short_output() {
     let text = "x".repeat(MIN_DEDUP_CHARS - 1);
     let mut messages = [result(&text), result(&text)];
 
@@ -171,7 +171,7 @@ mod tests {
   }
 
   #[test]
-  fn descarta_somente_acima_do_tamanho_maximo() {
+  fn drops_only_above_the_maximum_size() {
     let mut messages = [
       result(&"x".repeat(MAX_BYTES)),
       result(&"y".repeat(MAX_BYTES + 1)),
@@ -188,7 +188,7 @@ mod tests {
   }
 
   #[test]
-  fn nao_altera_texto_do_usuario() {
+  fn does_not_change_user_text() {
     let text = numbered_lines(500);
     let mut messages = [SessionMessage {
       role: Role::User,
@@ -202,7 +202,7 @@ mod tests {
   }
 
   #[test]
-  fn podar_de_novo_nao_muda_nada() {
+  fn pruning_again_changes_nothing() {
     let long = numbered_lines(500);
     let mut messages = [
       result(&long),

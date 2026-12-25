@@ -1,6 +1,6 @@
 # ctx-refine — Technical Specification
 
-**Version:** 0.5
+**Version:** 0.6
 **Language:** Rust (stable)
 **Goal:** A small CLI that removes noise from a long AI coding session, so work can continue from a cleaner copy, and measures what is gained and lost.
 
@@ -187,7 +187,7 @@ The minimums avoid replacing content with a marker of about the same size, and e
 In `handoff`, call inputs are also pruned, and the limits apply to each string value separately. A `Write` call carries the whole file, so its `content` is shortened while its `file_path` survives.
 
 The tail is longer than the head because the useful part of a failure is often at the end.
-Each marker states what was removed, for example `[... 212 lines omitted ...]`.
+Each marker states what was removed, for example `[...omitted 212 lines...]`.
 
 ### 6.4 Clean writer
 
@@ -335,6 +335,8 @@ src/
     └── openai.rs
 tests/
 └── cli.rs             runs the real program and checks output and exit codes
+examples/
+└── session.jsonl      small fictional session used by the tests
 eval/
 ├── sessions/
 │   ├── dev/           fictional transcripts used while building
@@ -394,14 +396,14 @@ Use the same sessions and compare `tail`, `rules` and `openai`, with `tail` cut 
 
 Each milestone ends with something that runs. Do not start the next one before the current one works.
 
-| # | Deliverable | Rust concepts | Done when |
-|---|---|---|---|
-| 1 | `stats` reads a session and prints message and token counts | structs, enums, `Result`, `serde` | it runs on one of your own sessions |
-| 2 | Pruner, with before and after in `stats` | ownership, iterators, `HashMap`, unit tests | each rule has a test |
-| 3 | `clean` writes a copy that can be resumed | `&mut`, `serde_json::Value`, file I/O | a real session continues from its clean copy |
-| 4 | Evaluation of `clean`, README and CI: **v1** | integration tests, GitHub Actions | the results table is published |
-| 5 | Redactor, Git and `handoff --provider rules` | modules, `Command`, `regex` | a new session can resume from the file |
-| 6 | `openai` provider and `handoff` evaluation | traits, `Box<dyn Trait>`, HTTP | works with one local or hosted model |
+| # | Deliverable | Rust concepts | Done when | Status |
+|---|---|---|---|---|
+| 1 | `stats` reads a session and prints message and token counts | structs, enums, `Result`, `serde` | it runs on one of your own sessions | done |
+| 2 | Pruner, with before and after in `stats` | ownership, iterators, `HashMap`, unit tests | each rule has a test | done |
+| 3 | `clean` writes a copy that can be resumed | `&mut`, `serde_json::Value`, file I/O | a real session continues from its clean copy | done |
+| 4 | Evaluation of `clean`, README and CI: **v1** | integration tests, GitHub Actions | the results table is published | README and CI done; evaluation next |
+| 5 | Redactor, Git and `handoff --provider rules` | modules, `Command`, `regex` | a new session can resume from the file | optional |
+| 6 | `openai` provider and `handoff` evaluation | traits, `Box<dyn Trait>`, HTTP | works with one local or hosted model | optional |
 
 After milestone 3 the tool is already useful on its own. Milestones 5 and 6 are optional extensions.
 
@@ -413,10 +415,10 @@ After milestone 3 the tool is already useful on its own. Milestones 5 and 6 are 
 - **Redactor:** one test per pattern, plus nested values in call inputs and normal text that must not change
 - **Pruner:** just below, at and just above each limit; long `Write` input shortened with `file_path` intact; user text unchanged
 - **Clean writer:** original file unchanged; only pruned results differ; `uuid` and `parentUuid` intact; old session ID absent; `toolUseResult` shortened; no `api-request*` entries; existing file never overwritten; cleaning a clean copy changes no result
-- **Rules:** short last message does not become the goal; session with a single user message; harness text ignored
+- **`handoff` rules:** short last message does not become the goal; session with a single user message; harness text ignored
 - **Renderer:** oversized state still fits in 80 lines; absolute and Git paths to the same file appear once
 - **Provider:** invalid JSON falls back to `rules`; a remote host without `--allow-remote` is refused
-- **CI:** `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`
+- **CI:** `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
 
 Automated tests never call a real LLM. Resuming a clean copy is checked by hand, and the README records the Claude Code version used.
 
@@ -426,10 +428,10 @@ Automated tests never call a real LLM. Resuming a clean copy is checked by hand,
 
 **v1**
 
-- [ ] Five real sessions continued from a clean copy, in the interactive interface
+- [ ] Five real sessions continued from a clean copy, in the interactive interface (1 of 5)
 - [ ] Evaluation table in the README, with method and limitations
-- [ ] CI passing
-- [ ] README with a short demo, prior art, the tested Claude Code version and the warning that a clean copy is not redacted
+- [x] CI passing
+- [x] README with a short demo, prior art, the tested Claude Code version and the warning that a clean copy is not redacted
 - [ ] No real session, credential or workplace data in the repository
 - [ ] The author can explain every module without consulting the code
 

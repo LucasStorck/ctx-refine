@@ -6,7 +6,7 @@ use clap::{Parser, Subcommand};
 use crate::commands;
 
 #[derive(Parser)]
-#[command(version, about = "Refina sessões longas de IA")]
+#[command(version, about = "Removes noise from long AI coding sessions")]
 pub struct Cli {
   #[command(subcommand)]
   command: Command,
@@ -14,15 +14,15 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-  /// Mostra a contagem de mensagens e tokens de uma sessão
+  /// Show message and token counts for a session
   Stats { session: PathBuf },
-  /// Cria uma cópia da sessão sem o ruído; o original não muda
+  /// Create a copy of a session without the noise; the original is not changed
   Clean {
     session: PathBuf,
-    /// Onde gravar a cópia [padrão: ao lado do original]
+    /// Where to write the copy [default: next to the original]
     #[arg(short, long)]
     output: Option<PathBuf>,
-    /// Só mostra o que seria cortado
+    /// Only show what would be removed
     #[arg(long)]
     dry_run: bool,
   },

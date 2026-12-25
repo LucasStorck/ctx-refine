@@ -59,7 +59,7 @@ mod tests {
   }
 
   #[test]
-  fn conta_cada_tipo_de_mensagem() {
+  fn counts_each_kind_of_message() {
     let messages = [
       message(Role::User, MessageKind::Text("a".repeat(4))),
       message(Role::Assistant, MessageKind::Text("b".repeat(8))),

@@ -58,18 +58,17 @@ ctx-refine clean --dry-run <session.jsonl>
 ctx-refine clean <session.jsonl>
 ```
 
-This is the output for a small fictional session (the CLI speaks Portuguese for
-now):
+This is the output for a small fictional session:
 
 ```text
-Antes da poda:           5037
-Depois da poda:          645 (redução de 87.2%)
-  repetidos:             1
-  truncados:             1
-  descartados:           1
+Before pruning:          5037
+After pruning:           645 (87.2% smaller)
+  repeated:              1
+  truncated:             1
+  dropped:               1
 
-Cópia limpa: 18bae0bc-b617-40cd-b624-41e2bbf63654.jsonl
-Para continuar, na pasta do projeto: claude --resume 18bae0bc-b617-40cd-b624-41e2bbf63654
+Clean copy: 18bae0bc-b617-40cd-b624-41e2bbf63654.jsonl
+To continue, in the project folder: claude --resume 18bae0bc-b617-40cd-b624-41e2bbf63654
 ```
 
 Run the last command in your project folder to continue from the clean copy. To

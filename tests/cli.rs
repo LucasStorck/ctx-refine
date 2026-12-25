@@ -1,10 +1,10 @@
-//! Roda o programa de verdade, como um usuário faria no terminal.
+//! Runs the real program, as a user would in the terminal.
 
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
-const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/exemplos/sessao.jsonl");
+const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/session.jsonl");
 
 fn ctx_refine(args: &[&str]) -> Output {
   Command::new(env!("CARGO_BIN_EXE_ctx-refine"))
@@ -14,21 +14,21 @@ fn ctx_refine(args: &[&str]) -> Output {
 }
 
 #[test]
-fn stats_mostra_o_resumo_da_sessao() {
+fn stats_shows_the_session_summary() {
   let output = ctx_refine(&["stats", EXAMPLE]);
 
   let expected = "\
-Textos do usuário:       1
-Textos do assistente:    2
-Chamadas de ferramenta:  1
-Resultados:              1 (1 com erro)
-Tokens (estimativa):     36
-  só em resultados:      10
+User messages:           1
+Assistant messages:      2
+Tool calls:              1
+Tool results:            1 (1 failed)
+Tokens (estimate):       34
+  in tool results:       9
 
-Depois da poda:          36 (redução de 0.0%)
-  repetidos:             0
-  truncados:             0
-  descartados:           0
+After pruning:           34 (0.0% smaller)
+  repeated:              0
+  truncated:             0
+  dropped:               0
 ";
   assert_eq!(output.status.code(), Some(0));
   assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
@@ -36,19 +36,19 @@ Depois da poda:          36 (redução de 0.0%)
 }
 
 #[test]
-fn arquivo_inexistente_termina_com_codigo_1() {
-  let output = ctx_refine(&["stats", "nao-existe.jsonl"]);
+fn missing_file_exits_with_code_1() {
+  let output = ctx_refine(&["stats", "does-not-exist.jsonl"]);
 
   assert_eq!(output.status.code(), Some(1));
   assert!(output.stdout.is_empty());
 }
 
 #[test]
-fn argumento_faltando_termina_com_codigo_2() {
+fn missing_argument_exits_with_code_2() {
   assert_eq!(ctx_refine(&["stats"]).status.code(), Some(2));
 }
 
-/// Pasta temporária com uma sessão fictícia, apagada no fim do teste.
+/// Temporary folder with a fictional session, deleted when the test ends.
 struct TempSession {
   folder: PathBuf,
 }
@@ -89,8 +89,8 @@ impl Drop for TempSession {
 }
 
 #[test]
-fn clean_cria_a_copia_e_preserva_o_original() {
-  let session = TempSession::new("copia", &"linha\n".repeat(200));
+fn clean_creates_the_copy_and_keeps_the_original() {
+  let session = TempSession::new("copy", &"line\n".repeat(200));
   let path = session.path();
   let before = fs::read_to_string(&path).unwrap();
 
@@ -114,9 +114,9 @@ fn clean_cria_a_copia_e_preserva_o_original() {
 }
 
 #[test]
-fn clean_nao_cria_copia_sem_necessidade() {
-  let noisy = TempSession::new("dry-run", &"linha\n".repeat(200));
-  let short = TempSession::new("curta", "ok");
+fn clean_creates_no_copy_when_not_needed() {
+  let noisy = TempSession::new("dry-run", &"line\n".repeat(200));
+  let short = TempSession::new("short", "ok");
 
   let dry_run = ctx_refine(&["clean", noisy.path().to_str().unwrap(), "--dry-run"]);
   let nothing = ctx_refine(&["clean", short.path().to_str().unwrap()]);
@@ -128,10 +128,10 @@ fn clean_nao_cria_copia_sem_necessidade() {
 }
 
 #[test]
-fn clean_nunca_sobrescreve() {
-  let session = TempSession::new("existente", &"linha\n".repeat(200));
-  let target = session.folder.join("existente.jsonl");
-  fs::write(&target, "importante").unwrap();
+fn clean_never_overwrites() {
+  let session = TempSession::new("existing", &"line\n".repeat(200));
+  let target = session.folder.join("existing.jsonl");
+  fs::write(&target, "important").unwrap();
 
   let path = session.path();
   let output = ctx_refine(&[
@@ -142,10 +142,10 @@ fn clean_nunca_sobrescreve() {
   ]);
 
   assert_eq!(output.status.code(), Some(1));
-  assert_eq!(fs::read_to_string(&target).unwrap(), "importante");
+  assert_eq!(fs::read_to_string(&target).unwrap(), "important");
 }
 
 #[test]
-fn clean_exige_um_arquivo_com_nome_de_sessao() {
+fn clean_requires_a_file_named_after_a_session() {
   assert_eq!(ctx_refine(&["clean", EXAMPLE]).status.code(), Some(1));
 }

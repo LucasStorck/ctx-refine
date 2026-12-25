@@ -1,5 +1,5 @@
-//! `cli` e `commands` conversam com o terminal e com os arquivos.
-//! Os outros módulos só transformam dados e não fazem entrada nem saída.
+//! `cli` and `commands` talk to the terminal and to files.
+//! The other modules only transform data and do no input or output.
 
 pub mod cli;
 mod commands;
