@@ -1,3 +1,4 @@
+pub mod clean;
 pub mod stats;
 
 use std::fs;
@@ -5,16 +6,35 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 
+use crate::model::PruneStats;
 use crate::parser::{self, ParsedSession};
 
-fn load_session(path: &Path) -> Result<ParsedSession> {
+fn read_text(path: &Path) -> Result<String> {
   let bytes = fs::read(path).with_context(|| format!("não consegui ler {}", path.display()))?;
   // Troca bytes inválidos por `�` em vez de recusar o arquivo inteiro.
-  let session = parser::parse(&String::from_utf8_lossy(&bytes));
+  Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn parse_session(text: &str, path: &Path) -> Result<ParsedSession> {
+  let session = parser::parse(text);
   if session.messages.is_empty() {
     bail!("nenhuma mensagem encontrada em {}", path.display());
   }
   Ok(session)
+}
+
+fn prune_report(pruned: &PruneStats) -> String {
+  [
+    format!(
+      "Depois da poda:          {} (redução de {:.1}%)",
+      pruned.tokens_after,
+      pruned.reduction_percent()
+    ),
+    format!("  repetidos:             {}", pruned.deduplicated),
+    format!("  truncados:             {}", pruned.truncated),
+    format!("  descartados:           {}", pruned.dropped),
+  ]
+  .join("\n")
 }
 
 fn warn_invalid_entries(session: &ParsedSession) {
@@ -40,9 +60,9 @@ mod tests {
     )
     .unwrap();
 
-    let result = load_session(&path);
+    let text = read_text(&path);
     fs::remove_file(&path).unwrap();
-    let session = result.unwrap();
+    let session = parse_session(&text.unwrap(), &path).unwrap();
 
     assert_eq!(session.messages.len(), 1);
     assert_eq!(session.invalid_lines, 1);

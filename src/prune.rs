@@ -83,6 +83,11 @@ fn truncate(text: &str) -> Option<String> {
   (shorter.chars().count() < text.chars().count()).then_some(shorter)
 }
 
+pub(crate) fn shorten(text: &str) -> Option<String> {
+  let truncated = truncate(text);
+  omit_oversized(truncated.as_deref().unwrap_or(text)).or(truncated)
+}
+
 fn omit_oversized(text: &str) -> Option<String> {
   (text.len() > MAX_BYTES).then(|| format!("[output omitted: too long ({} bytes)]", text.len()))
 }

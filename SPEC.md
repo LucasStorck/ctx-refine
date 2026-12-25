@@ -39,13 +39,18 @@ The second difference is **evaluation**: a reproducible benchmark reports token 
 
 ### Feasibility check
 
-Tested by hand on 2026-12-23 with Claude Code 2.1.332 in non-interactive mode, using one small fictional session:
+Tested by hand on 2026-12-24 with Claude Code 2.1.332, using small fictional sessions:
 
-- A copy with a new session ID and a truncated tool result was resumed without errors.
-- The model no longer saw the removed lines and could quote the omission marker. In the original session it still saw them.
-- The copy could also be resumed without its `api-request*` entries.
+- A copy with a new session ID and all three kinds of pruned results was resumed without errors.
+- The model no longer saw the removed content and could quote the markers. In the original session it still saw everything.
+- Facts stated in the conversation, and the parts of the outputs that were kept, were still answered correctly.
+- The same questions gave the expected answers in the interactive interface.
 
-**Not tested yet:** the interactive interface, the desktop app, long sessions, and replacing duplicated or oversized results. The format is internal, so any Claude Code update may break this.
+**Desktop app:** on WSL, a copy does not appear in the app's session list, so it must be continued in the terminal. According to the [Claude Code documentation](https://code.claude.com/docs/en/desktop#coming-from-the-cli), `claude --desktop --resume <new-id>` opens a terminal session in the app on macOS, Windows and Linux, but not on WSL. This was not tested.
+
+**Real session:** a session of about 110,000 estimated tokens was reduced by 17% and continued in the interactive interface. It answered four questions about earlier decisions correctly. This was a single run and was not compared with the original session.
+
+**Not tested yet:** whether answers improve, which is the purpose of the benchmark. The format is internal, so any Claude Code update may break this.
 
 ---
 
@@ -101,8 +106,6 @@ pub enum MessageKind {
 pub struct SessionMessage {
     pub role: Role,
     pub kind: MessageKind,
-    pub line: usize,  // line in the original file
-    pub block: usize, // position inside `content`
 }
 
 #[derive(Debug, Default)]
@@ -132,9 +135,7 @@ pub trait Summarizer {
 }
 ```
 
-`input` stays structured so that `file_path` can be read directly and values can be redacted without breaking the JSON. `call_id` links a result to the `id` of the call that produced it.
-
-`line` and `block` tell the clean writer where each message came from, so the pruner can work on the simple model and the writer can still change only the right place in the original JSON.
+`input` stays structured so that `file_path` can be read directly and values can be redacted without breaking the JSON. `call_id` links a result to the `id` of the call that produced it. It is also how the clean writer finds, in the original JSON, the result that each pruned output belongs to.
 
 Git data is not part of `HandoffState`. It comes from the repository, never from the LLM, and is combined with the state only in the renderer.
 
@@ -190,11 +191,13 @@ Each marker states what was removed, for example `[... 212 lines omitted ...]`.
 
 ### 6.4 Clean writer
 
-- Start from the original lines. Change only the tool results that the pruner changed, at their `line` and `block`.
+- Start from the original lines. Change only the tool results whose output differs after pruning, found by their `tool_use_id`. Keep every other line exactly as it was, except for the session ID.
 - Never remove or reorder `user` and `assistant` entries: they are linked by `uuid` and `parentUuid`.
-- `toolUseResult` holds a second copy of the output. Apply rules 2 and 3 to each of its strings; if the result was deduplicated, replace the strings that repeat the output with the marker. Keep its structure.
+- `toolUseResult` holds a second copy of the output. When a result changes, replace the strings that repeat its output with the pruned version, and apply rules 2 and 3 to the others. Keep its structure.
 - Drop `api-request*` entries, which can hold copies of the original outputs. Keep all other entries.
+- The old session ID is the file name. Refuse a file whose name is not a UUID.
 - Generate a new session ID (UUID v4) and replace the old one everywhere in the file.
+- If no rule applies, say so and create no copy.
 - Write `<new-id>.jsonl` in the same folder as the original, which is where Claude Code looks for it. Copy the original's file permissions, since transcripts are private.
 - Never overwrite a file. If writing fails, remove the partial copy.
 - At the end, print the reduction and the command `claude --resume <new-id>`.
@@ -302,7 +305,7 @@ Enable the `preserve_order` feature of `serde_json`, so rewritten lines keep the
 |---|---|---|
 | Entry | `main`, `cli` | read the arguments and choose the command |
 | Commands | `commands/*` | read files, call the core, print or write the result |
-| Core | `model`, `parser`, `prune`, `summary` | transform data; no files, no terminal |
+| Core | `model`, `parser`, `prune`, `rewrite`, `summary` | transform data; no files, no terminal |
 
 Dependencies point only downwards: the core never uses `commands` or `cli`. This keeps the rules testable without files, and a new command does not change the existing ones.
 
@@ -316,11 +319,12 @@ src/
 ├── commands/
 │   ├── mod.rs         session loading and warnings, shared by the commands
 │   ├── stats.rs
-│   ├── clean.rs       writes the clean copy
+│   ├── clean.rs       creates the file for the clean copy
 │   └── handoff.rs     after v1, like everything below `summary.rs`
 ├── model.rs           types from section 5
 ├── parser.rs
 ├── prune.rs
+├── rewrite.rs         builds the text of the clean copy
 ├── summary.rs         counts shown by `stats`
 ├── redact.rs
 ├── git.rs
