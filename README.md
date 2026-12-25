@@ -7,6 +7,7 @@
 [![CI](https://github.com/LucasStorck/ctx-refine/actions/workflows/ci.yml/badge.svg)](https://github.com/LucasStorck/ctx-refine/actions/workflows/ci.yml)
 [![Rust](https://img.shields.io/badge/rust-stable-blue)](Cargo.toml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FLucasStorck%2Fctx-refine%2Fmain%2FCargo.toml&query=%24.package.version&prefix=v&label=version&color=blue)](Cargo.toml)
 
 ## Why ctx-refine
 
