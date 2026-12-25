@@ -3,8 +3,8 @@ use serde_json::Value;
 
 use crate::model::{MessageKind, Role, SessionMessage};
 
-/// Inícios de textos que o Claude Code grava como se fossem do usuário.
-/// É uma lista fechada: outras tags, como `<pasted_content>`, são do usuário.
+/// Starts of texts that Claude Code records as if the user wrote them.
+/// This is a closed list: other tags, such as `<pasted_content>`, are from the user.
 const HARNESS_PREFIXES: [&str; 9] = [
   "<command-name>",
   "<command-message>",
@@ -53,7 +53,7 @@ struct RawMessage {
 #[serde(untagged)]
 enum Content {
   Text(String),
-  /// Cada bloco é convertido depois, para um inválido não descartar os outros.
+  /// Each block is converted later, so an invalid one does not discard the others.
   Blocks(Vec<Value>),
 }
 
@@ -72,7 +72,7 @@ enum Block {
     tool_use_id: String,
     #[serde(default)]
     content: Value,
-    /// Pode faltar ou vir como `null`.
+    /// Can be missing or `null`.
     is_error: Option<bool>,
   },
   #[serde(other)]
@@ -178,8 +178,8 @@ mod tests {
   }
 
   #[test]
-  fn le_sessao_normal() {
-    let session = parse(include_str!("../exemplos/sessao.jsonl"));
+  fn reads_a_normal_session() {
+    let session = parse(include_str!("../examples/session.jsonl"));
 
     assert_eq!(session.messages.len(), 5);
     assert_eq!(session.invalid_lines, 0);
@@ -187,7 +187,7 @@ mod tests {
     assert_eq!(session.messages[0].role, Role::User);
 
     let MessageKind::ToolCall { id, name, input } = &session.messages[2].kind else {
-      panic!("esperava uma chamada de ferramenta");
+      panic!("expected a tool call");
     };
     assert_eq!(id, "t1");
     assert_eq!(name, "Bash");
@@ -197,33 +197,33 @@ mod tests {
       call_id, is_error, ..
     } = &session.messages[3].kind
     else {
-      panic!("esperava um resultado");
+      panic!("expected a tool result");
     };
     assert_eq!(call_id, "t1");
     assert!(is_error);
   }
 
   #[test]
-  fn ignora_tipo_desconhecido_e_conta_linha_invalida() {
-    let text = r#"{"type":"user","message":{"content":"oi"}}
-{"type":"novidade","message":{"content":[{"type":"text","text":"duplicado"}]}}
-{quebrada"#;
+  fn ignores_unknown_types_and_counts_invalid_lines() {
+    let text = r#"{"type":"user","message":{"content":"hi"}}
+{"type":"something-new","message":{"content":[{"type":"text","text":"duplicate"}]}}
+{broken"#;
 
     let session = parse(text);
 
-    assert_eq!(texts(&session), ["oi"]);
+    assert_eq!(texts(&session), ["hi"]);
     assert_eq!(session.invalid_lines, 1);
   }
 
   #[test]
-  fn aceita_conteudo_em_texto_e_em_lista() {
-    let text = r#"{"type":"user","message":{"content":"direto"}}
-{"type":"user","message":{"content":[{"type":"text","text":"em lista"}]}}
+  fn accepts_text_and_list_content() {
+    let text = r#"{"type":"user","message":{"content":"plain"}}
+{"type":"user","message":{"content":[{"type":"text","text":"in a list"}]}}
 {"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":[{"type":"text","text":"a"},{"type":"image"},{"type":"text","text":"b"}]}]}}"#;
 
     let session = parse(text);
 
-    assert_eq!(texts(&session), ["direto", "em lista"]);
+    assert_eq!(texts(&session), ["plain", "in a list"]);
     assert!(matches!(
         &session.messages[2].kind,
         MessageKind::ToolResult { output, .. } if output == "a\nb"
@@ -231,25 +231,25 @@ mod tests {
   }
 
   #[test]
-  fn pula_entradas_que_nao_sao_da_conversa() {
+  fn skips_entries_outside_the_conversation() {
     let text = r#"{"type":"user","isMeta":true,"message":{"content":"meta"}}
-{"type":"assistant","isSidechain":true,"message":{"content":"subagente"}}
-{"type":"user","isCompactSummary":true,"message":{"content":"resumo"}}
-{"type":"user","isMeta":false,"message":{"content":"oi"}}"#;
+{"type":"assistant","isSidechain":true,"message":{"content":"subagent"}}
+{"type":"user","isCompactSummary":true,"message":{"content":"summary"}}
+{"type":"user","isMeta":false,"message":{"content":"hi"}}"#;
 
     let session = parse(text);
 
-    assert_eq!(texts(&session), ["oi"]);
+    assert_eq!(texts(&session), ["hi"]);
     assert_eq!(session.invalid_lines, 0);
   }
 
   #[test]
-  fn pula_texto_automatico_mas_mantem_o_do_usuario() {
+  fn skips_harness_text_but_keeps_user_text() {
     let text = r#"{"type":"user","message":{"content":"<command-name>/clear</command-name>"}}
 {"type":"user","message":{"content":"<local-command-stdout>ok</local-command-stdout>"}}
 {"type":"user","message":{"content":[{"type":"text","text":"[Request interrupted by user]"}]}}
 {"type":"user","message":{"content":"<pasted_content>log</pasted_content>"}}
-{"type":"assistant","message":{"content":"<command-name> é uma tag"}}"#;
+{"type":"assistant","message":{"content":"<command-name> is a tag"}}"#;
 
     let session = parse(text);
 
@@ -257,24 +257,24 @@ mod tests {
       texts(&session),
       [
         "<pasted_content>log</pasted_content>",
-        "<command-name> é uma tag"
+        "<command-name> is a tag"
       ]
     );
   }
 
   #[test]
-  fn bloco_invalido_nao_descarta_os_outros() {
-    let text = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"importante"},{"type":"tool_use","name":"X"}]}}"#;
+  fn invalid_block_does_not_discard_the_others() {
+    let text = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"important"},{"type":"tool_use","name":"X"}]}}"#;
 
     let session = parse(text);
 
-    assert_eq!(texts(&session), ["importante"]);
+    assert_eq!(texts(&session), ["important"]);
     assert_eq!(session.invalid_blocks, 1);
     assert_eq!(session.invalid_lines, 0);
   }
 
   #[test]
-  fn is_error_nulo_ou_ausente_nao_e_erro() {
+  fn null_or_missing_is_error_is_not_an_error() {
     let text = r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"x","is_error":null},{"type":"tool_result","tool_use_id":"t2","content":"y"}]}}"#;
 
     let session = parse(text);
@@ -290,7 +290,7 @@ mod tests {
   }
 
   #[test]
-  fn arquivo_vazio_nao_tem_mensagens() {
+  fn empty_file_has_no_messages() {
     let session = parse("");
 
     assert!(session.messages.is_empty());

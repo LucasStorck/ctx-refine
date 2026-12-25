@@ -19,15 +19,15 @@ pub fn run(path: &Path) -> Result<()> {
 
 fn render(summary: &SessionSummary, pruned: &PruneStats) -> String {
   [
-    format!("Textos do usuário:       {}", summary.user_texts),
-    format!("Textos do assistente:    {}", summary.assistant_texts),
-    format!("Chamadas de ferramenta:  {}", summary.tool_calls),
+    format!("User messages:           {}", summary.user_texts),
+    format!("Assistant messages:      {}", summary.assistant_texts),
+    format!("Tool calls:              {}", summary.tool_calls),
     format!(
-      "Resultados:              {} ({} com erro)",
+      "Tool results:            {} ({} failed)",
       summary.tool_results, summary.failed_results
     ),
-    format!("Tokens (estimativa):     {}", summary.total_tokens),
-    format!("  só em resultados:      {}", summary.result_tokens),
+    format!("Tokens (estimate):       {}", summary.total_tokens),
+    format!("  in tool results:       {}", summary.result_tokens),
     String::new(),
     prune_report(pruned),
   ]

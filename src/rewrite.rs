@@ -28,7 +28,7 @@ fn outputs_by_call(messages: &[SessionMessage]) -> HashMap<&str, &str> {
     .collect()
 }
 
-/// devolve `None` quando a linha não deve ir para a cópia.
+/// Returns `None` when the line must not go into the copy.
 fn rewrite_line(line: &str, outputs: &HashMap<&str, &str>) -> Option<String> {
   let Ok(mut entry) = serde_json::from_str::<Value>(line) else {
     return Some(line.to_string());
@@ -51,7 +51,7 @@ fn is_api_request(entry: &Value) -> bool {
     .is_some_and(|kind| kind.starts_with("api-request"))
 }
 
-/// devolve `true` se algum resultado da linha mudou.
+/// Returns `true` if any result in the line changed.
 fn replace_results(entry: &mut Value, outputs: &HashMap<&str, &str>) -> bool {
   let Some(blocks) = entry
     .pointer_mut("/message/content")
@@ -80,7 +80,7 @@ fn replace_results(entry: &mut Value, outputs: &HashMap<&str, &str>) -> bool {
   !changes.is_empty()
 }
 
-/// em listas, troca só os textos e mantém o resto, como imagens.
+/// In lists, replaces only the texts and keeps the rest, such as images.
 fn replace_content(content: &mut Value, output: &str) {
   match content {
     Value::Array(items) => {
@@ -91,7 +91,7 @@ fn replace_content(content: &mut Value, output: &str) {
   }
 }
 
-/// `toolUseResult` guarda uma segunda cópia da saída, em formatos variados.
+/// `toolUseResult` holds a second copy of the output, in various formats.
 fn shorten_copy(value: &mut Value, original: &str, output: &str) {
   match value {
     Value::String(text) if text.trim() == original.trim() => *text = output.to_string(),
@@ -123,7 +123,7 @@ mod tests {
   fn clean(text: &str) -> Vec<String> {
     let mut session = parse(text);
     prune(&mut session.messages);
-    rewrite(text, &session.messages, "id-antigo", "id-novo")
+    rewrite(text, &session.messages, "old-id", "new-id")
       .lines()
       .map(str::to_string)
       .collect()
@@ -134,7 +134,7 @@ mod tests {
       "type": "user",
       "uuid": "u1",
       "parentUuid": "u0",
-      "sessionId": "id-antigo",
+      "sessionId": "old-id",
       "message": {"content": [
         {"type": "tool_result", "tool_use_id": call_id, "content": content}
       ]},
@@ -144,24 +144,24 @@ mod tests {
   }
 
   #[test]
-  fn linha_sem_poda_so_troca_o_id() {
-    let text = r#"{"type":"user", "sessionId":"id-antigo","message":{"content":"oi"}}
-{"type":"mode","sessionId":"id-antigo"}
-{quebrada"#;
+  fn unpruned_line_only_gets_the_new_id() {
+    let text = r#"{"type":"user", "sessionId":"old-id","message":{"content":"hi"}}
+{"type":"mode","sessionId":"old-id"}
+{broken"#;
 
     assert_eq!(
       clean(text),
       [
-        r#"{"type":"user", "sessionId":"id-novo","message":{"content":"oi"}}"#,
-        r#"{"type":"mode","sessionId":"id-novo"}"#,
-        "{quebrada",
+        r#"{"type":"user", "sessionId":"new-id","message":{"content":"hi"}}"#,
+        r#"{"type":"mode","sessionId":"new-id"}"#,
+        "{broken",
       ]
     );
   }
 
   #[test]
-  fn corta_o_resultado_e_a_segunda_copia() {
-    let long = "linha\n".repeat(200);
+  fn shortens_the_result_and_its_second_copy() {
+    let long = "line\n".repeat(200);
     let line = result_line("t1", json!(long), json!({"stdout": long, "code": 0}));
 
     let lines = clean(&line);
@@ -176,7 +176,7 @@ mod tests {
   }
 
   #[test]
-  fn repetido_vira_aviso_so_no_mais_antigo() {
+  fn only_the_older_repeated_output_becomes_a_marker() {
     let output = "x".repeat(300);
     let text = [
       result_line("t1", json!(output), json!({"stdout": output})),
@@ -191,8 +191,8 @@ mod tests {
   }
 
   #[test]
-  fn mantem_imagens_do_resultado() {
-    let image = json!({"type": "image", "source": "dados"});
+  fn keeps_images_in_the_result() {
+    let image = json!({"type": "image", "source": "data"});
     let content = json!([{"type": "text", "text": "a\n".repeat(200)}, image]);
 
     let lines = clean(&result_line("t1", content, Value::Null));
@@ -206,16 +206,16 @@ mod tests {
   }
 
   #[test]
-  fn descarta_registros_de_api() {
+  fn drops_api_records() {
     let text = r#"{"type":"api-request-blob","x":1}
-{"type":"user","message":{"content":"oi"}}"#;
+{"type":"user","message":{"content":"hi"}}"#;
 
     assert_eq!(clean(text).len(), 1);
   }
 
   #[test]
-  fn limpar_de_novo_nao_muda_nada() {
-    let long = "linha\n".repeat(200);
+  fn cleaning_again_changes_nothing() {
+    let long = "line\n".repeat(200);
     let line = result_line("t1", json!(long), json!({"stdout": long}));
 
     let first = clean(&line).join("\n");

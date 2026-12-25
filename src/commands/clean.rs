@@ -15,12 +15,12 @@ pub fn run(path: &Path, output: Option<PathBuf>, dry_run: bool) -> Result<()> {
   let mut session = parse_session(&text, path)?;
   let pruned = prune(&mut session.messages);
 
-  println!("Antes da poda:           {}", pruned.tokens_before);
+  println!("Before pruning:          {}", pruned.tokens_before);
   println!("{}", prune_report(&pruned));
   warn_invalid_entries(&session);
 
   if !pruned.changed() {
-    println!("\nNada para limpar: nenhuma cópia foi criada.");
+    println!("\nNothing to clean: no copy was created.");
     return Ok(());
   }
   if dry_run {
@@ -32,26 +32,26 @@ pub fn run(path: &Path, output: Option<PathBuf>, dry_run: bool) -> Result<()> {
   let clean = rewrite(&text, &session.messages, old_id, &new_id);
   write_copy(path, &target, &clean)?;
 
-  println!("\nCópia limpa: {}", target.display());
-  println!("Para continuar, na pasta do projeto: claude --resume {new_id}");
-  eprintln!("aviso: a cópia pode conter senhas e dados pessoais; não compartilhe");
+  println!("\nClean copy: {}", target.display());
+  println!("To continue, in the project folder: claude --resume {new_id}");
+  eprintln!("warning: the copy can contain passwords and personal data; do not share it");
   Ok(())
 }
 
-/// O Claude Code usa o ID da sessão como nome do arquivo.
+/// Claude Code uses the session ID as the file name.
 fn session_id(path: &Path) -> Result<&str> {
   path
     .file_stem()
     .and_then(|stem| stem.to_str())
     .filter(|stem| Uuid::parse_str(stem).is_ok())
-    .with_context(|| format!("o nome de {} não é um ID de sessão", path.display()))
+    .with_context(|| format!("the name of {} is not a session ID", path.display()))
 }
 
-/// Nunca sobrescreve, e não deixa um arquivo pela metade se algo falhar.
+/// Never overwrites, and leaves no partial file behind if something fails.
 fn write_copy(original: &Path, target: &Path, text: &str) -> Result<()> {
   let permissions = fs::metadata(original)?.permissions();
   let mut file =
-    File::create_new(target).with_context(|| format!("não consegui criar {}", target.display()))?;
+    File::create_new(target).with_context(|| format!("could not create {}", target.display()))?;
 
   let written = file
     .set_permissions(permissions)
@@ -59,5 +59,5 @@ fn write_copy(original: &Path, target: &Path, text: &str) -> Result<()> {
   if written.is_err() {
     let _ = fs::remove_file(target);
   }
-  written.with_context(|| format!("não consegui gravar {}", target.display()))
+  written.with_context(|| format!("could not write {}", target.display()))
 }
